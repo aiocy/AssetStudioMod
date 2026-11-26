@@ -23,6 +23,10 @@ namespace AssetStudio
 
         public long BasePosition => _baseStream.Position;
 
+        public Stream RootStream => _baseStream is OffsetStream os ? os.RootStream : _baseStream;
+
+        public long RootPosition => _baseStream is OffsetStream os ? os.RootPosition : _baseStream.Position;
+
         public long Offset
         {
             get => _offset;

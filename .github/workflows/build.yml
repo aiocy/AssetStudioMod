@@ -74,5 +74,7 @@ jobs:
             - Configurable in **Options -> Game-specific options -> Asset Bundles -> UnityCN decryption**.
             - `net472`: Runs out-of-the-box on Windows 10/11 without installing extra .NET runtime.
             - `net9_win64`: Requires .NET 9 Desktop Runtime (x64).
-          files: dist/*.zip
+          files: |
+            dist/AssetStudioModGUI_UnityCN_net472.zip
+            dist/AssetStudioModGUI_UnityCN_net9_win64.zip
           make_latest: true

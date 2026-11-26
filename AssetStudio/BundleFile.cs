@@ -81,7 +81,7 @@ namespace AssetStudio
         private Node[] m_DirectoryInfo;
         private UnityCN _unityCn;
 
-        public BundleFile(FileReader reader, AssetsManagerOptions studioOptions, bool isMultiBundle = false, bool useSharedStream = true)
+        public BundleFile(FileReader reader, AssetsManagerOptions studioOptions, bool isMultiBundle = false, bool useSharedStream = true, Action<Stream> registerRootStream = null)
         {
             _studioOptions = studioOptions;
             _useSharedStream = useSharedStream;
@@ -137,6 +137,12 @@ namespace AssetStudio
                     {
                         Logger.Debug($"[Uncompressed bundle] BlockData count: {m_BlocksInfo.Length}");
                         ReadFiles(reader.BaseStream, reader.Position);
+                        break;
+                    }
+
+                    if (registerRootStream != null && !_studioOptions.DecompressToDisk && CanUseLazyBlocks())
+                    {
+                        ReadFilesLazy(reader, registerRootStream);
                         break;
                     }
                     
@@ -609,6 +615,69 @@ namespace AssetStudio
                 throw new NotSupportedException(
                     "UnityCN encrypted bundle detected, but decryption key or signature did not match.\n" +
                     "Configure Key & Signature in Options -> Game-specific options -> Asset Bundles.");
+            }
+        }
+
+        private bool CanUseLazyBlocks()
+        {
+            var customComp = _studioOptions.GameSpecific.Bundles.CustomBlockCompression;
+            for (var i = 0; i < m_BlocksInfo.Length; i++)
+            {
+                var ct = (CompressionType)(m_BlocksInfo[i].flags & StorageBlockFlags.CompressionTypeMask);
+                if (customComp != CompressionType.Auto && ct > 0)
+                    ct = customComp;
+                if (ct == CompressionType.Lzma || ct == CompressionType.Lzham)
+                    return false;
+            }
+            return true;
+        }
+
+        private void ReadFilesLazy(FileReader reader, Action<Stream> registerRootStream)
+        {
+            var customComp = _studioOptions.GameSpecific.Bundles.CustomBlockCompression;
+            var rootStream = reader.BaseStream is OffsetStream os ? os.RootStream : reader.BaseStream;
+            var rootBaseOffset = (reader.BaseStream is OffsetStream osPos ? osPos.RootPosition : reader.BaseStream.Position) - reader.Position;
+
+            var entries = new LazyBundleBlockProvider.BlockEntry[m_BlocksInfo.Length];
+            long uncompressedCursor = 0;
+            for (var i = 0; i < m_BlocksInfo.Length; i++)
+            {
+                var bi = m_BlocksInfo[i];
+                var ct = (CompressionType)(bi.flags & StorageBlockFlags.CompressionTypeMask);
+                if (customComp != CompressionType.Auto && ct > 0)
+                    ct = customComp;
+
+                var blockRelPos = reader.Position;
+                entries[i] = new LazyBundleBlockProvider.BlockEntry
+                {
+                    FileOffset = rootBaseOffset + blockRelPos,
+                    UncompressedOffset = uncompressedCursor,
+                    CompressedSize = (int)bi.compressedSize,
+                    UncompressedSize = (int)bi.uncompressedSize,
+                    Compression = ct,
+                    Encrypted = _unityCn != null && (bi.flags & StorageBlockFlags.Encrypted) != 0,
+                };
+
+                uncompressedCursor += bi.uncompressedSize;
+                reader.Position = blockRelPos + bi.compressedSize;
+                if (m_Header.version >= 9 && ct >= CompressionType.Lz4)
+                {
+                    reader.AlignStream(16);
+                }
+            }
+
+            registerRootStream(rootStream);
+            var provider = new LazyBundleBlockProvider(rootStream, entries, uncompressedCursor, _unityCn);
+
+            foreach (var node in m_DirectoryInfo)
+            {
+                var file = new StreamFile
+                {
+                    path = node.path,
+                    fileName = Path.GetFileName(node.path),
+                    stream = new LazyBundleNodeStream(provider, node.offset, node.size),
+                };
+                this.FileList.Add(file);
             }
         }
 

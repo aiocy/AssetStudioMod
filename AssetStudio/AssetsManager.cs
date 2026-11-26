@@ -28,6 +28,7 @@ namespace AssetStudio
         private readonly HashSet<string> importFilesHash = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private readonly HashSet<string> noexistFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private readonly HashSet<string> assetsFileListHash = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        private readonly HashSet<Stream> openBundleRootStreams = new HashSet<Stream>();
 
         public AssetsManager()
         {
@@ -325,14 +326,16 @@ namespace AssetStudio
             
             try
             {
-                var bundleFile = new BundleFile(bundleReader, Options);
+                var bundleFile = new BundleFile(bundleReader, Options, registerRootStream: RegisterBundleRootStream);
+                var nextBundleOffset = reader.Position;
                 isLoaded = LoadBundleFiles(bundleReader, bundleFile, originalPath);
                 if (!isLoaded)
                     return false;
 
                 while (bundleFile.IsDataAfterBundle && isLoaded)
                 {
-                    bundleStream.Offset = reader.Position;
+                    reader.Position = nextBundleOffset;
+                    bundleStream.Offset = nextBundleOffset;
                     bundleReader = new FileReader($"{reader.FullPath}_0x{bundleStream.Offset:X}", bundleStream);
                     if (bundleReader.FileType != FileType.BundleFile)
                     {
@@ -346,7 +349,8 @@ namespace AssetStudio
                         bundleReader.FileName = $"{reader.FileName}_0x{bundleStream.Offset:X}";
                     }
                     Logger.Info($"[MultiBundle] Loading \"{reader.FileName}\" from offset: 0x{bundleStream.Offset:X}");
-                    bundleFile = new BundleFile(bundleReader, Options, isMultiBundle: true);
+                    bundleFile = new BundleFile(bundleReader, Options, isMultiBundle: true, registerRootStream: RegisterBundleRootStream);
+                    nextBundleOffset = reader.Position;
                     isLoaded = LoadBundleFiles(bundleReader, bundleFile, originalPath ?? reader.FullPath);
                 }
                 return isLoaded;
@@ -617,6 +621,33 @@ namespace AssetStudio
             ResourceFileReaders.Clear();
 
             AssetsFileIndexCache.Clear();
+
+            lock (openBundleRootStreams)
+            {
+                foreach (var rootStream in openBundleRootStreams)
+                {
+                    try
+                    {
+                        rootStream.Dispose();
+                    }
+                    catch
+                    {
+                        // ignore
+                    }
+                }
+                openBundleRootStreams.Clear();
+            }
+            LazyBundleBlockProvider.ClearCache();
+        }
+
+        private void RegisterBundleRootStream(Stream rootStream)
+        {
+            if (rootStream == null)
+                return;
+            lock (openBundleRootStreams)
+            {
+                openBundleRootStreams.Add(rootStream);
+            }
         }
 
         private void ReadAssets()
