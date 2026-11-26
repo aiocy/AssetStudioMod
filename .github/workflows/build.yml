@@ -1,57 +1,78 @@
-name: AssetStudioBuild
+name: Build AssetStudioMod UnityCN
 
 on:
   push:
-    branches: [ master ]
+    branches: [ AssetStudioMod, main, master ]
   pull_request:
-    branches: [ master ]
-
+    branches: [ AssetStudioMod, main, master ]
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build:
     runs-on: windows-latest
 
     steps:
-      - uses: actions/checkout@v2
-      - uses: microsoft/setup-msbuild@v1.1
-      
-      - name: Download FBX SDK
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET SDKs
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            9.0.x
+            10.0.x
+
+      - name: Fetch prebuilt native C++ libraries from upstream release
+        shell: pwsh
         run: |
-          md fbx
-          cd fbx
-          Invoke-WebRequest "https://damassets.autodesk.net/content/dam/autodesk/www/adn/fbx/2020-2-1/fbx202021_fbxsdk_vs2019_win.exe" -OutFile "fbxsdk.exe"
-          Start-Process -FilePath "fbxsdk.exe" /S -Wait
-          Invoke-WebRequest "https://damassets.autodesk.net/content/dam/autodesk/www/adn/fbx/2020-2-1/fbx202021_fbxsdk_vs2019_pdbs.exe" -OutFile "fbxpdb.exe"
-          Start-Process -FilePath "fbxpdb.exe" /S -Wait
-          cd ..
+          $ErrorActionPreference = 'Stop'
+          Invoke-WebRequest -Uri "https://github.com/aelurum/AssetStudio/releases/download/v0.20.0/AssetStudioModGUI_net472_win32_64.zip" -OutFile "upstream_native.zip"
+          Expand-Archive -Path "upstream_native.zip" -DestinationPath "upstream_native" -Force
+          Remove-Item "upstream_native.zip" -Force
 
-      - name: Nuget Restore
-        run: nuget restore
-      
-      - name: Build .Net472
-        run: msbuild /p:Configuration=Release /p:TargetFramework=net472 /verbosity:minimal
+          $win86Src = Get-ChildItem -Path "upstream_native" -Recurse -Filter "Texture2DDecoderNative.dll" | Where-Object { $_.FullName -match "win-x86" } | Select-Object -First 1 -ExpandProperty DirectoryName
+          $win64Src = Get-ChildItem -Path "upstream_native" -Recurse -Filter "Texture2DDecoderNative.dll" | Where-Object { $_.FullName -match "win-x64" } | Select-Object -First 1 -ExpandProperty DirectoryName
 
-      - name: Build .Net5
-        run: msbuild /t:AssetStudioGUI:publish /p:Configuration=Release /p:TargetFramework=net5.0-windows /p:SelfContained=false /verbosity:minimal
+          foreach ($proj in @("Texture2DDecoderNative", "AssetStudioFBXNative")) {
+            New-Item -ItemType Directory -Force -Path "$proj\bin\Win32\Release" | Out-Null
+            New-Item -ItemType Directory -Force -Path "$proj\bin\x64\Release" | Out-Null
+            Copy-Item "$win86Src\$proj.dll" "$proj\bin\Win32\Release\$proj.dll" -Force
+            Copy-Item "$win64Src\$proj.dll" "$proj\bin\x64\Release\$proj.dll" -Force
+          }
+          Remove-Item "upstream_native" -Recurse -Force
 
-      - name: Build .Net6
-        run: msbuild /t:AssetStudioGUI:publish /p:Configuration=Release /p:TargetFramework=net6.0-windows /p:SelfContained=false /verbosity:minimal
+      - name: Build GUI (net472 & net9.0-windows x64) and package archives
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $solDir = "${{ github.workspace }}\"
+          dotnet build AssetStudioGUI/AssetStudioGUI.csproj -c Release -f net472 "-p:SolutionDir=$solDir"
+          dotnet publish AssetStudioGUI/AssetStudioGUI.csproj -c Release -f net9.0-windows -r win-x64 --self-contained false "-p:SolutionDir=$solDir"
 
-      - name: Upload .Net472 Artifact
-        uses: actions/upload-artifact@v2
+          New-Item -ItemType Directory -Force -Path "dist" | Out-Null
+          Compress-Archive -Path "AssetStudioGUI/bin/Release/net472/*" -DestinationPath "dist/AssetStudioModGUI_UnityCN_net472.zip" -Force
+          Compress-Archive -Path "AssetStudioGUI/bin/Release/net9.0-windows/win-x64/publish/*" -DestinationPath "dist/AssetStudioModGUI_UnityCN_net9_win64.zip" -Force
+
+      - name: Upload Artifacts
+        uses: actions/upload-artifact@v4
         with:
-          name: AssetStudio.net472
-          path: AssetStudioGUI/bin/Release/net472
+          name: AssetStudioModGUI_UnityCN
+          path: dist/*.zip
 
-      - name: Upload .Net5 Artifact
-        uses: actions/upload-artifact@v2
+      - name: Publish to GitHub Releases
+        if: github.event_name != 'pull_request'
+        uses: softprops/action-gh-release@v2
         with:
-          name: AssetStudio.net5
-          path: AssetStudioGUI/bin/Release/net5.0-windows/publish
-
-      - name: Upload .Net6 Artifact
-        uses: actions/upload-artifact@v2
-        with:
-          name: AssetStudio.net6
-          path: AssetStudioGUI/bin/Release/net6.0-windows/publish
+          tag_name: v0.20.0-unitycn
+          name: AssetStudioMod v0.20.0 (UnityCN / Azur Promilia On-the-fly Decrypt)
+          body: |
+            In-memory on-the-fly UnityCN decryption build (0 extra disk space required).
+            - Pre-configured with Azur Promilia key (`z4l23bh5#35h&321`) and custom signature (`#$manjuuunity*!@`).
+            - Configurable in **Options -> Game-specific options -> Asset Bundles -> UnityCN decryption**.
+            - `net472`: Runs out-of-the-box on Windows 10/11 without installing extra .NET runtime.
+            - `net9_win64`: Requires .NET 9 Desktop Runtime (x64).
+          files: dist/*.zip
+          make_latest: true

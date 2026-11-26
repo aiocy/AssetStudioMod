@@ -157,6 +157,8 @@ namespace AssetStudioGUI
 
             assetsManager.Options.CustomCachePath = GetCachePath();
             assetsManager.Options.MeshPreProcessing = Properties.Settings.Default.meshPreProcessing;
+            assetsManager.Options.GameSpecific.Bundles.UnityCnKey = Properties.Settings.Default.unityCnKey;
+            assetsManager.Options.GameSpecific.Bundles.UnityCnSignature = Properties.Settings.Default.unityCnSignature;
             assetsManager.Options.GameSpecific.UnityVersionChanged += OnUnityVersionChanged;
             
             FMODinit();

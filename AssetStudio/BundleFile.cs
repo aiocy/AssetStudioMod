@@ -25,7 +25,8 @@ namespace AssetStudio
     public enum StorageBlockFlags
     {
         CompressionTypeMask = 0x3f,
-        Streamed = 0x40
+        Streamed = 0x40,
+        Encrypted = 0x100
     }
 
     public enum CompressionType
@@ -78,6 +79,7 @@ namespace AssetStudio
         public Header m_Header;
         private StorageBlock[] m_BlocksInfo;
         private Node[] m_DirectoryInfo;
+        private UnityCN _unityCn;
 
         public BundleFile(FileReader reader, AssetsManagerOptions studioOptions, bool isMultiBundle = false, bool useSharedStream = true)
         {
@@ -126,9 +128,10 @@ namespace AssetStudio
                         }
                         unityVer = customUnityVer;
                     }
-                    UnityCnCheck(reader, unityVer);
-                    
-                    ReadBlocksInfoAndDirectory(reader, unityVer);
+                    if (!TryInitUnityCnAndReadBlocksInfo(reader, unityVer))
+                    {
+                        ReadBlocksInfoAndDirectory(reader, unityVer);
+                    }
 
                     if (IsUncompressedBundle && !IsDataAfterBundle && !isMultiBundle)
                     {
@@ -492,6 +495,10 @@ namespace AssetStudio
                             {
                                 reader.AlignStream(16);
                             }
+                            if (_unityCn != null && (blockInfo.flags & StorageBlockFlags.Encrypted) != 0)
+                            {
+                                _unityCn.DecryptBlock(sharedCompressedBuff, compressedSize, i);
+                            }
                             var compressedSpan = new ReadOnlySpan<byte>(sharedCompressedBuff, 0, compressedSize);
                             var uncompressedSpan = new Span<byte>(sharedUncompressedBuff, 0, uncompressedSize);
 
@@ -531,42 +538,78 @@ namespace AssetStudio
             return blocksStream;
         }
 
-        private void UnityCnCheck(FileReader reader, UnityVersion unityVer)
+        private bool TryInitUnityCnAndReadBlocksInfo(FileReader reader, UnityVersion unityVer)
         {
             if ((m_Header.flags & ArchiveFlags.BlocksInfoAtTheEnd) != 0)
-                return;
+                return false;
 
-            var hasUnityCnFlag = false;
-            if (!unityVer.IsStripped)
+            const int AnyCnFlagMask = (int)(CnEncryptionFlags.V1 | CnEncryptionFlags.V2_V3);
+            if (((int)m_Header.flags & AnyCnFlagMask) == 0)
+                return false;
+
+            var headerEndPos = reader.Position;
+            var bundleOpts = _studioOptions.GameSpecific.Bundles;
+            UnityCN.TryParseKey16(bundleOpts.UnityCnKey, out var keyBytes);
+
+            byte[] sigBytes = null;
+            if (!string.IsNullOrEmpty(bundleOpts.UnityCnSignature))
             {
-                // https://issuetracker.unity3d.com/issues/files-within-assetbundles-do-not-start-on-aligned-boundaries-breaking-patching-on-nintendo-switch
-                if (unityVer < 2020
-                    || unityVer.IsInRange(2020, (2020, 3, 34))
-                    || unityVer.IsInRange(2021, (2021, 3, 2))
-                    || unityVer.IsInRange(2022, (2022, 1, 1)))
+                if (!UnityCN.TryParseKey16(bundleOpts.UnityCnSignature, out sigBytes))
                 {
-                    hasUnityCnFlag = ((CnEncryptionFlags)m_Header.flags & CnEncryptionFlags.V1) != 0;
-                }
-                else
-                {
-                    hasUnityCnFlag = ((CnEncryptionFlags)m_Header.flags & CnEncryptionFlags.V2_V3) != 0;
+                    Logger.Warning("[UnityCN] Configured signature is neither 16-byte ASCII nor 32-char hex; signature check will be skipped.");
                 }
             }
-            if (!hasUnityCnFlag)
-                return;
 
-            var pos = reader.Position;
-            reader.Position += 70;
+            if (keyBytes != null)
+            {
+                var alignedPos = m_Header.version >= 7 ? ((headerEndPos + 15) & ~15L) : (headerEndPos + 4);
+                var legacyPos = headerEndPos + 4;
+                var candidates = alignedPos == legacyPos
+                    ? new[] { alignedPos }
+                    : new[] { alignedPos, legacyPos };
+
+                foreach (var startPos in candidates)
+                {
+                    reader.Position = startPos;
+                    if (UnityCN.TryCreate(reader, keyBytes, sigBytes, out var cipher))
+                    {
+                        try
+                        {
+                            ReadBlocksInfoAndDirectory(reader, unityVer, silent: true);
+                            _unityCn = cipher;
+                            return true;
+                        }
+                        catch (Exception)
+                        {
+                            // Try next candidate offset
+                        }
+                    }
+                }
+            }
+
+            reader.Position = headerEndPos;
             try
             {
-                ReadBlocksInfoAndDirectory(reader, unityVer, silent: true);
+                ReadBlocksInfoAndDirectory(reader, unityVer);
+                return true;
             }
             catch (Exception)
             {
-                reader.Position = pos;
-                return;
+                reader.Position = headerEndPos + 70;
+                try
+                {
+                    ReadBlocksInfoAndDirectory(reader, unityVer, silent: true);
+                }
+                catch (Exception)
+                {
+                    reader.Position = headerEndPos;
+                    return false;
+                }
+
+                throw new NotSupportedException(
+                    "UnityCN encrypted bundle detected, but decryption key or signature did not match.\n" +
+                    "Configure Key & Signature in Options -> Game-specific options -> Asset Bundles.");
             }
-            throw new NotSupportedException("Unsupported bundle file. UnityCN encryption was detected.");
         }
 
         private bool IsUncompressedBundle => m_BlocksInfo.All(x => (CompressionType)(x.flags & StorageBlockFlags.CompressionTypeMask) == CompressionType.None);

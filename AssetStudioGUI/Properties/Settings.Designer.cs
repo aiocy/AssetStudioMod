@@ -406,5 +406,29 @@ namespace AssetStudioGUI.Properties {
                 this["l2dFilterTextures"] = value;
             }
         }
+        
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("z4l23bh5#35h&321")]
+        public string unityCnKey {
+            get {
+                return ((string)(this["unityCnKey"]));
+            }
+            set {
+                this["unityCnKey"] = value;
+            }
+        }
+        
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("#$manjuuunity*!@")]
+        public string unityCnSignature {
+            get {
+                return ((string)(this["unityCnSignature"]));
+            }
+            set {
+                this["unityCnSignature"] = value;
+            }
+        }
     }
 }

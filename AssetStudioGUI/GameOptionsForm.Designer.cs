@@ -39,6 +39,11 @@
             this.customBlockCompressionLabel = new System.Windows.Forms.Label();
             this.customBlockInfoCompressionComboBox = new System.Windows.Forms.ComboBox();
             this.customBlockInfoCompressionLabel = new System.Windows.Forms.Label();
+            this.unityCnGroupBox = new System.Windows.Forms.GroupBox();
+            this.unityCnKeyLabel = new System.Windows.Forms.Label();
+            this.unityCnKeyTextBox = new System.Windows.Forms.TextBox();
+            this.unityCnSigLabel = new System.Windows.Forms.Label();
+            this.unityCnSigTextBox = new System.Windows.Forms.TextBox();
             this.toolTip1 = new System.Windows.Forms.ToolTip(this.components);
             this.closeButton = new System.Windows.Forms.Button();
             this.saveToDiskButton = new System.Windows.Forms.Button();
@@ -55,6 +60,7 @@
             this.label1 = new System.Windows.Forms.Label();
             this.unityVersionGroupBox.SuspendLayout();
             this.decompressionGroupBox.SuspendLayout();
+            this.unityCnGroupBox.SuspendLayout();
             this.tabControl1.SuspendLayout();
             this.tabPage1.SuspendLayout();
             this.tabPage2.SuspendLayout();
@@ -185,6 +191,55 @@
             this.customBlockInfoCompressionLabel.TabIndex = 0;
             this.customBlockInfoCompressionLabel.Text = "BlockInfo compression type";
             // 
+            // unityCnGroupBox
+            // 
+            this.unityCnGroupBox.Controls.Add(this.unityCnSigTextBox);
+            this.unityCnGroupBox.Controls.Add(this.unityCnSigLabel);
+            this.unityCnGroupBox.Controls.Add(this.unityCnKeyTextBox);
+            this.unityCnGroupBox.Controls.Add(this.unityCnKeyLabel);
+            this.unityCnGroupBox.Location = new System.Drawing.Point(3, 101);
+            this.unityCnGroupBox.Name = "unityCnGroupBox";
+            this.unityCnGroupBox.Size = new System.Drawing.Size(357, 96);
+            this.unityCnGroupBox.TabIndex = 1;
+            this.unityCnGroupBox.TabStop = false;
+            this.unityCnGroupBox.Text = "UnityCN decryption";
+            // 
+            // unityCnKeyLabel
+            // 
+            this.unityCnKeyLabel.AutoSize = true;
+            this.unityCnKeyLabel.Location = new System.Drawing.Point(6, 25);
+            this.unityCnKeyLabel.Name = "unityCnKeyLabel";
+            this.unityCnKeyLabel.Size = new System.Drawing.Size(73, 15);
+            this.unityCnKeyLabel.TabIndex = 0;
+            this.unityCnKeyLabel.Text = "Decrypt key:";
+            this.toolTip1.SetToolTip(this.unityCnKeyLabel, "16-byte ASCII text or 32-char hex string");
+            // 
+            // unityCnKeyTextBox
+            // 
+            this.unityCnKeyTextBox.Location = new System.Drawing.Point(100, 22);
+            this.unityCnKeyTextBox.Name = "unityCnKeyTextBox";
+            this.unityCnKeyTextBox.Size = new System.Drawing.Size(250, 23);
+            this.unityCnKeyTextBox.TabIndex = 1;
+            this.toolTip1.SetToolTip(this.unityCnKeyTextBox, "16-byte ASCII text or 32-char hex string (e.g. z4l23bh5#35h&321)");
+            // 
+            // unityCnSigLabel
+            // 
+            this.unityCnSigLabel.AutoSize = true;
+            this.unityCnSigLabel.Location = new System.Drawing.Point(6, 56);
+            this.unityCnSigLabel.Name = "unityCnSigLabel";
+            this.unityCnSigLabel.Size = new System.Drawing.Size(60, 15);
+            this.unityCnSigLabel.TabIndex = 2;
+            this.unityCnSigLabel.Text = "Signature:";
+            this.toolTip1.SetToolTip(this.unityCnSigLabel, "16-byte ASCII or 32-char hex (leave empty to accept any signature)");
+            // 
+            // unityCnSigTextBox
+            // 
+            this.unityCnSigTextBox.Location = new System.Drawing.Point(100, 53);
+            this.unityCnSigTextBox.Name = "unityCnSigTextBox";
+            this.unityCnSigTextBox.Size = new System.Drawing.Size(250, 23);
+            this.unityCnSigTextBox.TabIndex = 3;
+            this.toolTip1.SetToolTip(this.unityCnSigTextBox, "16-byte ASCII or 32-char hex (leave empty to accept any signature)");
+            // 
             // closeButton
             // 
             this.closeButton.AutoSize = true;
@@ -252,6 +307,7 @@
             // tabPage2
             // 
             this.tabPage2.BackColor = System.Drawing.SystemColors.Menu;
+            this.tabPage2.Controls.Add(this.unityCnGroupBox);
             this.tabPage2.Controls.Add(this.decompressionGroupBox);
             this.tabPage2.Location = new System.Drawing.Point(4, 24);
             this.tabPage2.Name = "tabPage2";
@@ -366,6 +422,8 @@
             this.unityVersionGroupBox.PerformLayout();
             this.decompressionGroupBox.ResumeLayout(false);
             this.decompressionGroupBox.PerformLayout();
+            this.unityCnGroupBox.ResumeLayout(false);
+            this.unityCnGroupBox.PerformLayout();
             this.tabControl1.ResumeLayout(false);
             this.tabPage1.ResumeLayout(false);
             this.tabPage2.ResumeLayout(false);
@@ -405,5 +463,10 @@
         private System.Windows.Forms.RadioButton tMeshModeUnityRadioButton;
         private System.Windows.Forms.RadioButton tMeshModeTuanjieRadioButton;
         private System.Windows.Forms.RadioButton tMeshModeAutoRadioButton;
+        private System.Windows.Forms.GroupBox unityCnGroupBox;
+        private System.Windows.Forms.Label unityCnKeyLabel;
+        private System.Windows.Forms.TextBox unityCnKeyTextBox;
+        private System.Windows.Forms.Label unityCnSigLabel;
+        private System.Windows.Forms.TextBox unityCnSigTextBox;
     }
 }

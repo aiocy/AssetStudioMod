@@ -27,6 +27,8 @@ namespace AssetStudioGUI
             legacyUnityVersionComboBox.SelectedIndex = SetLegacyUnityVersionComboBoxIndex();
             customBlockInfoCompressionComboBox.SelectedIndex = SetCompressionComboBoxIndex(gameOptions.Bundles.CustomBlockInfoCompression);
             customBlockCompressionComboBox.SelectedIndex = SetCompressionComboBoxIndex(gameOptions.Bundles.CustomBlockCompression);
+            unityCnKeyTextBox.Text = gameOptions.Bundles.UnityCnKey ?? string.Empty;
+            unityCnSigTextBox.Text = gameOptions.Bundles.UnityCnSignature ?? string.Empty;
             var tMeshMode = gameOptions.Meshes.TuanjieMeshParsingMode;
             ((RadioButton)panel1.Controls.Cast<Control>().First(x => x.TabIndex == (int)tMeshMode)).Checked = true;
         }
@@ -54,6 +56,11 @@ namespace AssetStudioGUI
             _gameOptions.Bundles.CustomBlockCompression = blockCompression;
             var blockInfoCompression = GetCustomCompressionTypes(customBlockInfoCompressionComboBox.SelectedIndex);
             _gameOptions.Bundles.CustomBlockInfoCompression = blockInfoCompression;
+            _gameOptions.Bundles.UnityCnKey = unityCnKeyTextBox.Text;
+            _gameOptions.Bundles.UnityCnSignature = unityCnSigTextBox.Text;
+            Properties.Settings.Default.unityCnKey = unityCnKeyTextBox.Text;
+            Properties.Settings.Default.unityCnSignature = unityCnSigTextBox.Text;
+            Properties.Settings.Default.Save();
 
             var tMeshModeIndex = ((RadioButton)panel1.Controls.Cast<Control>().First(x => ((RadioButton)x).Checked)).TabIndex;
             _gameOptions.Meshes.TuanjieMeshParsingMode = (CustomMeshOptions.MeshParsingMode)tMeshModeIndex;

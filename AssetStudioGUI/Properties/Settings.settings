@@ -98,5 +98,11 @@
     <Setting Name="l2dFilterTextures" Type="System.Boolean" Scope="User">
       <Value Profile="(Default)">True</Value>
     </Setting>
+    <Setting Name="unityCnKey" Type="System.String" Scope="User">
+      <Value Profile="(Default)">z4l23bh5#35h&amp;321</Value>
+    </Setting>
+    <Setting Name="unityCnSignature" Type="System.String" Scope="User">
+      <Value Profile="(Default)">#$manjuuunity*!@</Value>
+    </Setting>
   </Settings>
 </SettingsFile>
