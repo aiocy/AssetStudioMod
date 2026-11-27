@@ -74,10 +74,11 @@ namespace AssetStudio
                     _baseStream.Seek(offset + _offset, SeekOrigin.Begin);
                     break;
                 case SeekOrigin.Current:
-                    _baseStream.Seek(offset + Position, SeekOrigin.Begin);
+                    _baseStream.Seek(offset + _offset + Position, SeekOrigin.Begin);
                     break;
                 case SeekOrigin.End:
-                    _baseStream.Seek(offset + _baseStream.Length, SeekOrigin.Begin);
+                    var endPos = _length > 0 ? (_offset + _length) : _baseStream.Length;
+                    _baseStream.Seek(offset + endPos, SeekOrigin.Begin);
                     break;
             }
             return Position;

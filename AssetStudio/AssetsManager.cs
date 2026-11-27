@@ -174,6 +174,66 @@ namespace AssetStudio
             CompactMemory();
         }
 
+        public void LoadBundleSlices(IReadOnlyList<BundleSliceSpec> slices)
+        {
+            if (slices == null || slices.Count == 0)
+                return;
+
+            var streamByPath = new Dictionary<string, Stream>(StringComparer.OrdinalIgnoreCase);
+            Progress.Reset();
+            for (var i = 0; i < slices.Count; i++)
+            {
+                var spec = slices[i];
+                if (string.IsNullOrEmpty(spec.PackFilePath) || !File.Exists(spec.PackFilePath))
+                    continue;
+
+                if (spec.Size <= 0)
+                {
+                    LoadFile(spec.PackFilePath);
+                }
+                else
+                {
+                    try
+                    {
+                        if (!streamByPath.TryGetValue(spec.PackFilePath, out var rootStream))
+                        {
+                            rootStream = File.Open(spec.PackFilePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+                            streamByPath[spec.PackFilePath] = rootStream;
+                            RegisterBundleRootStream(rootStream);
+                        }
+
+                        var sliceStream = new OffsetStream(rootStream, spec.Offset, spec.Size);
+                        var dummyFullPath = Path.Combine(Path.GetDirectoryName(spec.PackFilePath) ?? "", spec.VirtualName ?? $"{Path.GetFileName(spec.PackFilePath)}_0x{spec.Offset:X}");
+                        var sliceReader = new FileReader(dummyFullPath, sliceStream);
+                        if (sliceReader.FileType == FileType.BundleFile)
+                        {
+                            var bundleFile = new BundleFile(sliceReader, Options, isMultiBundle: true, registerRootStream: RegisterBundleRootStream);
+                            LoadBundleFiles(sliceReader, bundleFile, spec.PackFilePath);
+                        }
+                    }
+                    catch (Exception e)
+                    {
+                        Logger.Warning($"Failed to read bundle slice \"{spec.PackFilePath}\" @ 0x{spec.Offset:X}\n{e.Message}");
+                    }
+                }
+                Progress.Report(i + 1, slices.Count);
+            }
+
+            importFiles.Clear();
+            importFilesHash.Clear();
+            noexistFiles.Clear();
+            assetsFileListHash.Clear();
+            if (AssetsFileList.Count == 0)
+                return;
+
+            ReadAssets();
+            ProcessAssets();
+            if (slices.Count >= 40)
+            {
+                CompactMemory();
+            }
+        }
+
         private bool LoadFile(string fullName)
         {
             var reader = new FileReader(fullName);

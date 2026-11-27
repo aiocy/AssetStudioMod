@@ -189,6 +189,7 @@ namespace AssetStudioGUI
             {
                 OnUnityVersionChanged(this, EventArgs.Empty);
             }
+            InitVirtualPackageBrowser();
         }
 
         private static string GetCachePath()
@@ -221,7 +222,6 @@ namespace AssetStudioGUI
             if (pathList.Count == 0)
                 return;
 
-            ResetForm();
             for (var i = 0; i < pathList.Count; i++)
             {
                 if (pathList[i].ToLower().EndsWith(".lnk"))
@@ -233,6 +233,14 @@ namespace AssetStudioGUI
                     }
                 }
             }
+
+            if (pathList.Count == 1 && Directory.Exists(pathList[0]))
+            {
+                await LoadFolderAsVirtualTreeAsync(pathList[0]);
+                return;
+            }
+
+            ResetForm();
             await Task.Run(() => assetsManager.LoadFilesAndFolders(out openDirectoryBackup, pathList));
             saveDirectoryBackup = openDirectoryBackup;
             BuildAssetStructures();
@@ -259,9 +267,7 @@ namespace AssetStudioGUI
             openFolderDialog.InitialFolder = openDirectoryBackup;
             if (openFolderDialog.ShowDialog(this) == DialogResult.OK)
             {
-                ResetForm();
-                await Task.Run(() => assetsManager.LoadFilesAndFolders(out openDirectoryBackup, openFolderDialog.Folder));
-                BuildAssetStructures();
+                await LoadFolderAsVirtualTreeAsync(openFolderDialog.Folder);
             }
         }
 
@@ -299,6 +305,11 @@ namespace AssetStudioGUI
         }
 
         private async void BuildAssetStructures()
+        {
+            await BuildAssetStructuresAsync();
+        }
+
+        private async Task BuildAssetStructuresAsync()
         {
             if (assetsManager.AssetsFileList.Count == 0)
             {
@@ -1605,8 +1616,12 @@ namespace AssetStudioGUI
             }
         }
 
-        private void ResetForm()
+        private void ResetForm(bool clearVirtualTree = true)
         {
+            if (clearVirtualTree)
+            {
+                ClearVirtualPackageTree();
+            }
             if (Studio.assetsManager.AssetsFileList.Count > 0)
                 Logger.Info("Resetting program...");
 
