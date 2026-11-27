@@ -20,9 +20,9 @@ namespace AssetStudioGUI
             _cachePath = _studioOptions.CustomCachePath;
             DisplayCachePath();
             alwaysDecompressToDiskCheckBox.Checked = studioOptions.DecompressToDisk;
-            buildSceneHierarchyCheckBox.Checked = Properties.Settings.Default.buildTreeStructure;
+            buildSceneHierarchyCheckBox.Checked = studioOptions.BuildSceneHierarchy;
             
-            displayAllCheckBox.Checked = Properties.Settings.Default.displayAll;
+            displayAllCheckBox.Checked = studioOptions.DisplayAllAssets;
             meshPreProcessingCheckBox.Checked = _studioOptions.MeshPreProcessing;
             parseByTypetreeCheckBox.Checked = _studioOptions.ParseByTypeTree;
         }
@@ -63,11 +63,16 @@ namespace AssetStudioGUI
             _studioOptions.DecompressToDisk = decompressToDisk;
             Properties.Settings.Default.decompressToDisk = decompressToDisk;
 
-            Properties.Settings.Default.buildTreeStructure = buildSceneHierarchyCheckBox.Checked;
+            var buildHierarchy = buildSceneHierarchyCheckBox.Checked;
+            _studioOptions.BuildSceneHierarchy = buildHierarchy;
+            Properties.Settings.Default.enableSceneHierarchy = buildHierarchy;
+            Properties.Settings.Default.buildTreeStructure = buildHierarchy;
             #endregion
 
             #region Assets
-            Properties.Settings.Default.displayAll = displayAllCheckBox.Checked;
+            var displayAll = displayAllCheckBox.Checked;
+            _studioOptions.DisplayAllAssets = displayAll;
+            Properties.Settings.Default.displayAll = displayAll;
             
             var meshPreProcessing = meshPreProcessingCheckBox.Checked;
             _studioOptions.MeshPreProcessing = meshPreProcessing;
@@ -75,6 +80,7 @@ namespace AssetStudioGUI
             
             var parseByTypeTree = parseByTypetreeCheckBox.Checked;
             _studioOptions.ParseByTypeTree = parseByTypeTree;
+            Properties.Settings.Default.enableTypeTreeLoading = parseByTypeTree;
             Properties.Settings.Default.useTypetreeLoading = parseByTypeTree;
             #endregion
 

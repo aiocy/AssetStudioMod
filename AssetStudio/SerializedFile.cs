@@ -9,6 +9,8 @@ namespace AssetStudio
     public class SerializedFile
     {
         private static readonly ConcurrentDictionary<string, SubTreeInfo> SharedSubTreeInfoDict = new ConcurrentDictionary<string, SubTreeInfo>();
+        private static readonly ConcurrentDictionary<string, TypeTree> SharedTypeTreeBlobCache = new ConcurrentDictionary<string, TypeTree>();
+        private static readonly ConcurrentDictionary<string, string> SharedTypeStrings = new ConcurrentDictionary<string, string>();
 
         public AssetsManager assetsManager;
         public FileReader reader;
@@ -407,7 +409,12 @@ namespace AssetStudio
                 }
                 else if (header.m_Version >= SerializedFileFormatVersion.Unknown_12 || header.m_Version == SerializedFileFormatVersion.Unknown_10)
                 {
-                    TypeTreeBlobRead(type.m_Type);
+                    string cacheKey = null;
+                    if (type.m_OldTypeHash != null && header.m_Version < SerializedFileFormatVersion.SharedSubTreeSupport)
+                    {
+                        cacheKey = BuildTypeTreeCacheKey((int)header.m_Version, type.classID, type.m_OldTypeHash, type.m_ScriptID);
+                    }
+                    type.m_Type = TypeTreeBlobReadCached(cacheKey);
                 }
                 else
                 {
@@ -478,6 +485,39 @@ namespace AssetStudio
             }
         }
 
+        private static string BuildTypeTreeCacheKey(int ver, int classId, byte[] oldHash, byte[] scriptId)
+        {
+            var h1 = BitConverter.ToString(oldHash);
+            var h2 = scriptId != null ? BitConverter.ToString(scriptId) : string.Empty;
+            return $"{ver}:{classId}:{h1}:{h2}";
+        }
+
+        private TypeTree TypeTreeBlobReadCached(string cacheKey)
+        {
+            if (cacheKey != null)
+            {
+                int numberOfNodes = reader.ReadInt32();
+                int stringBufferSize = reader.ReadInt32();
+                int nodeSize = header.m_Version >= SerializedFileFormatVersion.TypeTreeNodeWithTypeFlags ? 32 : 24;
+                if (SharedTypeTreeBlobCache.TryGetValue(cacheKey, out var cached))
+                {
+                    reader.Position += (long)numberOfNodes * nodeSize + stringBufferSize;
+                    return cached;
+                }
+
+                reader.Position -= 8;
+                var freshTree = new TypeTree { m_Nodes = new List<TypeTreeNode>(numberOfNodes) };
+                TypeTreeBlobRead(freshTree);
+                freshTree.m_StringBuffer = null;
+                return SharedTypeTreeBlobCache.GetOrAdd(cacheKey, freshTree);
+            }
+
+            var tree = new TypeTree { m_Nodes = new List<TypeTreeNode>() };
+            TypeTreeBlobRead(tree);
+            tree.m_StringBuffer = null;
+            return tree;
+        }
+
         private void TypeTreeBlobRead(TypeTree m_Type, FileReader fileReader = null)
         {
             var typeTreeReader = fileReader ?? reader;
@@ -518,7 +558,8 @@ namespace AssetStudio
                 var isOffset = (value & 0x80000000) == 0;
                 if (isOffset)
                 {
-                    return stringBuff.Slice((int)value).ReadStringToNull();
+                    var s = stringBuff.Slice((int)value).ReadStringToNull();
+                    return SharedTypeStrings.GetOrAdd(s, s);
                 }
                 var offset = value & 0x7FFFFFFF;
                 if (CommonString.StringBuffer.TryGetValue(offset, out var str))
@@ -649,6 +690,8 @@ namespace AssetStudio
         public static void Clear()
         {
             SharedSubTreeInfoDict.Clear();
+            SharedTypeTreeBlobCache.Clear();
+            SharedTypeStrings.Clear();
         }
     }
 }

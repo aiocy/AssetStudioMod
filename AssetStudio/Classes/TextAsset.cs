@@ -2,11 +2,23 @@
 {
     public sealed class TextAsset : NamedObject
     {
-        public byte[] m_Script;
+        private readonly long _scriptOffset;
+
+        public byte[] m_Script
+        {
+            get
+            {
+                lock (reader.BaseStream)
+                {
+                    reader.Position = _scriptOffset;
+                    return reader.ReadUInt8Array();
+                }
+            }
+        }
 
         public TextAsset(ObjectReader reader) : base(reader)
         {
-            m_Script = reader.ReadUInt8Array();
+            _scriptOffset = reader.Position;
         }
     }
 }

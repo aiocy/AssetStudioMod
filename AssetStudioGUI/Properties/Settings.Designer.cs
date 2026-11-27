@@ -430,5 +430,29 @@ namespace AssetStudioGUI.Properties {
                 this["unityCnSignature"] = value;
             }
         }
+        
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("False")]
+        public bool enableSceneHierarchy {
+            get {
+                return ((bool)(this["enableSceneHierarchy"]));
+            }
+            set {
+                this["enableSceneHierarchy"] = value;
+            }
+        }
+        
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("False")]
+        public bool enableTypeTreeLoading {
+            get {
+                return ((bool)(this["enableTypeTreeLoading"]));
+            }
+            set {
+                this["enableTypeTreeLoading"] = value;
+            }
+        }
     }
 }

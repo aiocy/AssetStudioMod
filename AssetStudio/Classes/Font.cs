@@ -2,7 +2,22 @@
 {
     public sealed class Font : NamedObject
     {
-        public byte[] m_FontData;
+        private readonly long _fontDataOffset;
+        private readonly int _fontDataSize;
+
+        public byte[] m_FontData
+        {
+            get
+            {
+                if (_fontDataSize <= 0)
+                    return null;
+                lock (reader.BaseStream)
+                {
+                    reader.Position = _fontDataOffset;
+                    return reader.ReadBytes(_fontDataSize);
+                }
+            }
+        }
 
         public Font(ObjectReader reader) : base(reader)
         {
@@ -31,7 +46,8 @@
                 int m_FontData_size = reader.ReadInt32();
                 if (m_FontData_size > 0)
                 {
-                    m_FontData = reader.ReadBytes(m_FontData_size);
+                    _fontDataOffset = reader.Position;
+                    _fontDataSize = m_FontData_size;
                 }
             }
             else
@@ -108,7 +124,8 @@
                 int m_FontData_size = reader.ReadInt32();
                 if (m_FontData_size > 0)
                 {
-                    m_FontData = reader.ReadBytes(m_FontData_size);
+                    _fontDataOffset = reader.Position;
+                    _fontDataSize = m_FontData_size;
                 }
             }
         }

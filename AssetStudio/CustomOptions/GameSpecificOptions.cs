@@ -34,7 +34,7 @@ namespace AssetStudio.CustomOptions
         {
             Bundles = new CustomBundleOptions();
             Meshes = new CustomMeshOptions();
-            CustomUnityVersion = null;
+            _customUnityVer = new UnityVersion("2022.3.62f3");
         }
 
         public bool FromFile(OptionsFile optionsFile)

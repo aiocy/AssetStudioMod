@@ -419,7 +419,7 @@ namespace AssetStudioGUI
 
             visibleAssets = exportableAssets;
 
-            if (!Properties.Settings.Default.buildTreeStructure)
+            if (!assetsManager.Options.BuildSceneHierarchy)
             {
                 Logger.Info("Building tree structure step is skipped");
                 objectAssetItemDic.Clear();

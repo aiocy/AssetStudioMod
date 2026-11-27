@@ -1,4 +1,5 @@
 using System;
+using System.Buffers;
 using System.Collections.Generic;
 using System.IO;
 using System.Threading;
@@ -45,7 +46,7 @@ namespace AssetStudio
             }
         }
 
-        private const long MaxCacheBytes = 128L * 1024 * 1024; // 128 MB global cap
+        private const long MaxCacheBytes = 64L * 1024 * 1024; // 64 MB global cap
         private static readonly object CacheLock = new object();
         private static readonly Dictionary<CacheKey, LinkedListNode<CacheEntry>> CacheMap = new Dictionary<CacheKey, LinkedListNode<CacheEntry>>();
         private static readonly LinkedList<CacheEntry> CacheLru = new LinkedList<CacheEntry>();
@@ -143,7 +144,10 @@ namespace AssetStudio
             }
             else
             {
-                var compBuff = BigArrayPool<byte>.Shared.Rent(blk.CompressedSize);
+                var useStdPool = blk.CompressedSize <= 1024 * 1024;
+                var compBuff = useStdPool
+                    ? ArrayPool<byte>.Shared.Rent(blk.CompressedSize)
+                    : BigArrayPool<byte>.Shared.Rent(blk.CompressedSize);
                 try
                 {
                     lock (_rootStream)
@@ -179,7 +183,10 @@ namespace AssetStudio
                 }
                 finally
                 {
-                    BigArrayPool<byte>.Shared.Return(compBuff, clearArray: false);
+                    if (useStdPool)
+                        ArrayPool<byte>.Shared.Return(compBuff, clearArray: false);
+                    else
+                        BigArrayPool<byte>.Shared.Return(compBuff, clearArray: false);
                 }
             }
 

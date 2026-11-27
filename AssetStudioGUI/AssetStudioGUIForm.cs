@@ -147,15 +147,18 @@ namespace AssetStudioGUI
             delayTimer.Elapsed += delayTimer_Elapsed;
 
             displayAll.Checked = Properties.Settings.Default.displayAll;
-            parseByTypetreeToolStripMenuItem.Checked = Properties.Settings.Default.useTypetreeLoading;
+            parseByTypetreeToolStripMenuItem.Checked = Properties.Settings.Default.enableTypeTreeLoading;
             decompressBundlesToDiskToolStripMenuItem.Checked = Properties.Settings.Default.decompressToDisk;
-            buildSceneHierarchyToolStripMenuItem.Checked = Properties.Settings.Default.buildTreeStructure;
+            buildSceneHierarchyToolStripMenuItem.Checked = Properties.Settings.Default.enableSceneHierarchy;
             enablePreview.Checked = Properties.Settings.Default.enablePreview;
             displayInfo.Checked = Properties.Settings.Default.displayInfo;
             autoPlayAudioAssetsToolStripMenuItem.Checked = Properties.Settings.Default.autoplayAudio;
             useDumpTreeViewToolStripMenuItem.Checked = Properties.Settings.Default.useDumpTreeView;
 
             assetsManager.Options.CustomCachePath = GetCachePath();
+            assetsManager.Options.ParseByTypeTree = Properties.Settings.Default.enableTypeTreeLoading;
+            assetsManager.Options.BuildSceneHierarchy = Properties.Settings.Default.enableSceneHierarchy;
+            assetsManager.Options.DisplayAllAssets = Properties.Settings.Default.displayAll;
             assetsManager.Options.MeshPreProcessing = Properties.Settings.Default.meshPreProcessing;
             assetsManager.Options.GameSpecific.Bundles.UnityCnKey = Properties.Settings.Default.unityCnKey;
             assetsManager.Options.GameSpecific.Bundles.UnityCnSignature = Properties.Settings.Default.unityCnSignature;
@@ -182,6 +185,10 @@ namespace AssetStudioGUI
             Studio.StatusStripUpdate = StatusStripUpdate;
 
             unityVersionStatusLabel.Visible = false;
+            if (assetsManager.Options.GameSpecific.CustomUnityVersion != null)
+            {
+                OnUnityVersionChanged(this, EventArgs.Empty);
+            }
         }
 
         private static string GetCachePath()
@@ -512,6 +519,7 @@ namespace AssetStudioGUI
 
         private void displayAll_CheckedChanged(object sender, EventArgs e)
         {
+            assetsManager.Options.DisplayAllAssets = displayAll.Checked;
             Properties.Settings.Default.displayAll = displayAll.Checked;
             Properties.Settings.Default.Save();
         }
@@ -2366,7 +2374,10 @@ namespace AssetStudioGUI
 
         private void buildSceneHierarchyToolStripMenuItem_CheckedChanged(object sender, EventArgs e)
         {
-            Properties.Settings.Default.buildTreeStructure = buildSceneHierarchyToolStripMenuItem.Checked;
+            var isEnabled = buildSceneHierarchyToolStripMenuItem.Checked;
+            assetsManager.Options.BuildSceneHierarchy = isEnabled;
+            Properties.Settings.Default.enableSceneHierarchy = isEnabled;
+            Properties.Settings.Default.buildTreeStructure = isEnabled;
             Properties.Settings.Default.Save();
         }
 
@@ -2570,6 +2581,7 @@ namespace AssetStudioGUI
         {
             var isEnabled = parseByTypetreeToolStripMenuItem.Checked;
             assetsManager.Options.ParseByTypeTree = isEnabled;
+            Properties.Settings.Default.enableTypeTreeLoading = isEnabled;
             Properties.Settings.Default.useTypetreeLoading = isEnabled;
             Properties.Settings.Default.Save();
         }

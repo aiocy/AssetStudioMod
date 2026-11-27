@@ -525,6 +525,8 @@ namespace AssetStudio
     
     public sealed class Mesh : NamedObject
     {
+        private readonly long _meshDataStartPos;
+        private bool _isHeaderParsed;
         private bool isLoaded;
         private bool m_Use16BitIndices = true;
         public List<SubMesh> m_SubMeshes;
@@ -554,6 +556,28 @@ namespace AssetStudio
         public List<uint> m_Indices = new List<uint>();
 
         public Mesh(ObjectReader reader) : base(reader)
+        {
+            _meshDataStartPos = reader.Position;
+            if (assetsFile.assetsManager.Options.MeshPreProcessing)
+            {
+                ProcessData();
+            }
+        }
+
+        private void EnsureHeaderParsed()
+        {
+            if (_isHeaderParsed)
+                return;
+            _isHeaderParsed = true;
+
+            lock (reader.BaseStream)
+            {
+                reader.Position = _meshDataStartPos;
+                ParseMeshHeader();
+            }
+        }
+
+        private void ParseMeshHeader()
         {
             if (version < 2) //2.0 down
             {
@@ -819,9 +843,6 @@ namespace AssetStudio
             }
 
             //m_MeshLodInfo = new MeshLodInfo(reader) //6000.2 and up
-
-            if (assetsFile.assetsManager.Options.MeshPreProcessing)
-                ProcessData();
         }
 
         private static uint[] ReadIndexBuffer(ObjectReader reader, bool use16BitIndices)
@@ -852,6 +873,8 @@ namespace AssetStudio
         {
             if (isLoaded)
                 return;
+
+            EnsureHeaderParsed();
 
             var isStreamedDataSize = false;
             try

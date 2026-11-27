@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
+using System.Runtime;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -170,6 +171,7 @@ namespace AssetStudio
 
             ReadAssets();
             ProcessAssets();
+            CompactMemory();
         }
 
         private bool LoadFile(string fullName)
@@ -638,6 +640,14 @@ namespace AssetStudio
                 openBundleRootStreams.Clear();
             }
             LazyBundleBlockProvider.ClearCache();
+            SerializedFile.Clear();
+            CompactMemory();
+        }
+
+        private static void CompactMemory()
+        {
+            GCSettings.LargeObjectHeapCompactionMode = GCLargeObjectHeapCompactionMode.CompactOnce;
+            GC.Collect(2, GCCollectionMode.Forced, blocking: true, compacting: true);
         }
 
         private void RegisterBundleRootStream(Stream rootStream)
@@ -696,6 +706,27 @@ namespace AssetStudio
                     if (filteredAssetTypesList.Count > 0 && !filteredAssetTypesList.Contains(objectReader.type))
                     {
                         continue;
+                    }
+                    if (!Options.BuildSceneHierarchy && !Options.DisplayAllAssets && filteredAssetTypesList.Count == 0)
+                    {
+                        switch (objectReader.type)
+                        {
+                            case ClassIDType.GameObject:
+                            case ClassIDType.Transform:
+                            case ClassIDType.RectTransform:
+                            case ClassIDType.MeshFilter:
+                            case ClassIDType.MeshRenderer:
+                            case ClassIDType.SkinnedMeshRenderer:
+                            case ClassIDType.Material:
+                            case ClassIDType.Animation:
+                            case ClassIDType.AnimationClip:
+                            case ClassIDType.Animator:
+                            case ClassIDType.AnimatorController:
+                            case ClassIDType.AnimatorOverrideController:
+                            case ClassIDType.Avatar:
+                            case ClassIDType.Shader:
+                                continue;
+                        }
                     }
                     try
                     {

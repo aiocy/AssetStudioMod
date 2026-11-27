@@ -8,7 +8,9 @@ namespace AssetStudio
     {
         public readonly GameSpecificOptions GameSpecific = new GameSpecificOptions();
 
-        public bool ParseByTypeTree { get; set; } = true;
+        public bool ParseByTypeTree { get; set; } = false;
+        public bool BuildSceneHierarchy { get; set; } = true;
+        public bool DisplayAllAssets { get; set; } = false;
         public bool MeshPreProcessing { get; set; }
         public bool DecompressToDisk { get; set; }
         public string CustomCachePath { get; set; }
